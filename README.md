@@ -1,6 +1,6 @@
 # Pong Java Game
 
-A simple Pong game built in Java with both Multiplayer and AI support, and increasing difficulty.
+A classic Pong game built in Java, with a restrained dark court, clear score display, and both local multiplayer and AI modes.
 
 ## Features
 - Classic Pong mechanics

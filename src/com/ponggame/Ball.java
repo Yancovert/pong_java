@@ -3,8 +3,11 @@ package com.ponggame;
 import java.awt.Graphics;
 import java.awt.Color;
 import java.awt.Rectangle;
+import java.awt.Graphics2D;
 
 public class Ball {
+
+    private static final Color BALL_COLOR = new Color(0xF1EFE6);
 
     private int x, y;
     private int diameter;
@@ -46,8 +49,16 @@ public class Ball {
     }
 
     public void draw(Graphics g) {
-        g.setColor(Color.WHITE);
-        g.fillOval(x, y, diameter, diameter);
+        Graphics2D graphics = (Graphics2D) g;
+        graphics.setColor(BALL_COLOR);
+        graphics.fillOval(x, y, diameter, diameter);
+    }
+
+    public boolean intersects(Paddle paddle) {
+        return x < paddle.getX() + paddle.getWidth()
+                && x + diameter > paddle.getX()
+                && y < paddle.getY() + paddle.getHeight()
+                && y + diameter > paddle.getY();
     }
 
     public Rectangle getBounds() {
