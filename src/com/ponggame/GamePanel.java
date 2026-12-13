@@ -5,30 +5,27 @@ import java.awt.*;
 import java.awt.event.*;
 import java.awt.image.BufferedImage;
 
-public class GamePanel extends JPanel implements KeyListener {
+public class GamePanel extends JPanel {
 
     public static final int WIDTH = 800;
     public static final int HEIGHT = 600;
 
-    private static final Color BACKGROUND = new Color(0x0B1218);
-    private static final Color COURT = new Color(0x111D25);
-    private static final Color COURT_LINE = new Color(0x2A3A43);
-    private static final Color MUTED = new Color(0x80919A);
-    private static final Color TEXT = new Color(0xE9EEE9);
-    private static final Color ACCENT = new Color(0x73D5C2);
-    private static final Color SELECTION = new Color(0x1B2A31);
-    private static final Color MENU_CARD = new Color(0xE610171C, true);
-    private static final Color OPTION_TEXT = new Color(0xB8C2C5);
-    private static final Font TITLE_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 44);
+    private static final Color BACKGROUND = new Color(0x101214);
+    private static final Color COURT = new Color(0x141719);
+    private static final Color COURT_LINE = new Color(0x343A3D);
+    private static final Color MUTED = new Color(0x929896);
+    private static final Color TEXT = new Color(0xE8E7DE);
+    private static final Color ACCENT = new Color(0xC7D5B3);
+    private static final Font TITLE_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 52);
     private static final Font SCORE_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 42);
-    private static final Font OPTION_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 16);
+    private static final Font OPTION_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 18);
     private static final Font LABEL_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 11);
-    private static final Font SUBTITLE_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
 
     private Paddle p1, p2;
     private Ball ball;
     private final BufferedImage courtBackground;
     private final Timer gameTimer;
+    private final JButton backButton;
 
     private boolean wPressed, sPressed, upPressed, downPressed;
 
@@ -38,17 +35,35 @@ public class GamePanel extends JPanel implements KeyListener {
     private boolean inMenu = true;
     private int selectedMode = 0;  // 0 = 1P Easy, 1 = 1P Hard, 2 = 2P
 
-    private MusicPlayer music;
-
     public GamePanel() {
         setPreferredSize(new Dimension(WIDTH, HEIGHT));
         setBackground(BACKGROUND);
         setFocusable(true);
-        addKeyListener(this);
+        setFocusTraversalKeysEnabled(false);
+        setLayout(null);
         courtBackground = createCourtBackground();
 
-        music = new MusicPlayer();
+        MusicPlayer music = new MusicPlayer();
         music.playLoop();
+
+        backButton = createBackButton();
+        add(backButton);
+        bindControls();
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (!inMenu || e.getX() < 260 || e.getX() > 540) {
+                    return;
+                }
+                for (int i = 0; i < 3; i++) {
+                    if (new Rectangle(260, 242 + i * 54, 280, 42).contains(e.getPoint())) {
+                        selectedMode = i;
+                        startGame();
+                        break;
+                    }
+                }
+            }
+        });
 
         resetGame();
         gameTimer = new Timer(16, e -> {
@@ -59,6 +74,87 @@ public class GamePanel extends JPanel implements KeyListener {
         });
         gameTimer.setCoalesce(true);
         gameTimer.start();
+    }
+
+    private JButton createBackButton() {
+        JButton button = new JButton("BACK  [ESC]");
+        button.setBounds(WIDTH - 158, 34, 128, 32);
+        button.setFont(LABEL_FONT);
+        button.setForeground(MUTED);
+        button.setBackground(BACKGROUND);
+        button.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(COURT_LINE),
+                BorderFactory.createEmptyBorder(0, 8, 0, 8)));
+        button.setOpaque(false);
+        button.setFocusPainted(false);
+        button.setFocusable(false);
+        button.setContentAreaFilled(false);
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        button.setVisible(false);
+        button.addActionListener(e -> returnToMenu());
+        return button;
+    }
+
+    private void bindControls() {
+        bindKey("pressed UP", "up-pressed", () -> {
+            if (inMenu) {
+                selectedMode = (selectedMode - 1 + 3) % 3;
+                repaint();
+            } else {
+                upPressed = true;
+            }
+        });
+        bindKey("released UP", "up-released", () -> upPressed = false);
+        bindKey("pressed DOWN", "down-pressed", () -> {
+            if (inMenu) {
+                selectedMode = (selectedMode + 1) % 3;
+                repaint();
+            } else {
+                downPressed = true;
+            }
+        });
+        bindKey("released DOWN", "down-released", () -> downPressed = false);
+        bindKey("pressed W", "w-pressed", () -> wPressed = true);
+        bindKey("released W", "w-released", () -> wPressed = false);
+        bindKey("pressed S", "s-pressed", () -> sPressed = true);
+        bindKey("released S", "s-released", () -> sPressed = false);
+        bindKey("pressed ENTER", "enter-pressed", () -> {
+            if (inMenu) {
+                startGame();
+            }
+        });
+        bindKey("pressed ESCAPE", "escape-pressed", () -> {
+            if (!inMenu) {
+                returnToMenu();
+            }
+        });
+    }
+
+    private void bindKey(String keyStroke, String actionName, Runnable action) {
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(keyStroke), actionName);
+        getActionMap().put(actionName, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                action.run();
+            }
+        });
+    }
+
+    private void startGame() {
+        resetGame();
+        inMenu = false;
+        backButton.setVisible(true);
+        repaint();
+    }
+
+    private void returnToMenu() {
+        inMenu = true;
+        wPressed = false;
+        sPressed = false;
+        upPressed = false;
+        downPressed = false;
+        backButton.setVisible(false);
+        repaint();
     }
 
     public void resetGame() {
@@ -73,7 +169,7 @@ public class GamePanel extends JPanel implements KeyListener {
     private BufferedImage createCourtBackground() {
         BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
-        g.setPaint(new GradientPaint(0, 0, BACKGROUND, WIDTH, HEIGHT, new Color(0x101A20)));
+        g.setColor(BACKGROUND);
         g.fillRect(0, 0, WIDTH, HEIGHT);
 
         int inset = 24;
@@ -81,7 +177,7 @@ public class GamePanel extends JPanel implements KeyListener {
         g.fillRect(inset, inset, WIDTH - inset * 2, HEIGHT - inset * 2);
         g.setColor(COURT_LINE);
         g.drawRect(inset, inset, WIDTH - inset * 2 - 1, HEIGHT - inset * 2 - 1);
-        g.drawOval(WIDTH / 2 - 46, HEIGHT / 2 - 46, 92, 92);
+        g.drawOval(WIDTH / 2 - 42, HEIGHT / 2 - 42, 84, 84);
 
         for (int y = inset + 8; y < HEIGHT - inset - 8; y += 20) {
             g.fillRect(WIDTH / 2 - 1, y, 2, 10);
@@ -146,67 +242,38 @@ public class GamePanel extends JPanel implements KeyListener {
         super.paintComponent(g);
         Graphics2D graphics = (Graphics2D) g.create();
         graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        graphics.drawImage(courtBackground, 0, 0, null);
 
         if (inMenu) {
+            graphics.setColor(BACKGROUND);
+            graphics.fillRect(0, 0, WIDTH, HEIGHT);
             drawMenu(graphics);
         } else {
+            graphics.drawImage(courtBackground, 0, 0, null);
             drawGame(graphics);
         }
         graphics.dispose();
     }
 
     private void drawMenu(Graphics2D g) {
-        int cardX = 168;
-        int cardY = 108;
-        int cardWidth = 464;
-        int cardHeight = 384;
-
-        g.setColor(MENU_CARD);
-        g.fillRoundRect(cardX, cardY, cardWidth, cardHeight, 12, 12);
-        g.setColor(COURT_LINE);
-        g.drawRoundRect(cardX, cardY, cardWidth, cardHeight, 12, 12);
-
-        g.setFont(LABEL_FONT);
-        g.setColor(ACCENT);
-        drawCentered(g, "A SMALL GAME OF TIMING", WIDTH / 2, 151);
-
         g.setFont(TITLE_FONT);
         g.setColor(TEXT);
-        drawCentered(g, "PONG", WIDTH / 2, 202);
+        drawCentered(g, "PONG", WIDTH / 2, 190);
 
-        g.setFont(SUBTITLE_FONT);
-        g.setColor(MUTED);
-        drawCentered(g, "Choose a match", WIDTH / 2, 226);
-
-        String[] names = {"1 PLAYER", "1 PLAYER", "2 PLAYERS"};
-        String[] details = {"EASY", "HARD", "LOCAL MATCH"};
-        for (int i = 0; i < names.length; i++) {
-            int rowY = 244 + i * 58;
+        String[] options = {"1 PLAYER  /  EASY", "1 PLAYER  /  HARD", "2 PLAYERS"};
+        for (int i = 0; i < options.length; i++) {
+            int rowY = 242 + i * 54;
             boolean selected = i == selectedMode;
-            if (selected) {
-                g.setColor(SELECTION);
-                g.fillRoundRect(222, rowY, 356, 46, 7, 7);
-                g.setColor(ACCENT);
-                g.fillRoundRect(222, rowY + 9, 3, 28, 3, 3);
-            }
-
-            g.setFont(LABEL_FONT);
-            g.setColor(selected ? ACCENT : MUTED);
-            g.drawString(String.format("%02d", i + 1), 242, rowY + 28);
             g.setFont(OPTION_FONT);
-            g.setColor(selected ? TEXT : OPTION_TEXT);
-            g.drawString(names[i], 278, rowY + 21);
-            g.setFont(LABEL_FONT);
-            g.setColor(MUTED);
-            g.drawString(details[i], 278, rowY + 36);
+            g.setColor(selected ? ACCENT : MUTED);
+            g.drawString(selected ? ">" : "", 270, rowY + 30);
+            g.setColor(selected ? TEXT : MUTED);
+            g.drawString(options[i], 296, rowY + 30);
         }
 
         g.setFont(LABEL_FONT);
         g.setColor(MUTED);
-        drawCentered(g, "UP / DOWN  SELECT     ENTER  START", WIDTH / 2, 438);
-        drawCentered(g, "W / S  PLAYER 1     ARROWS  PLAYER 2", WIDTH / 2, 462);
+        drawCentered(g, "UP / DOWN  SELECT     ENTER  START", WIDTH / 2, 452);
+        drawCentered(g, "W / S  PLAYER 1     ARROWS  PLAYER 2 IN TWO-PLAYER", WIDTH / 2, 476);
     }
 
     private void drawGame(Graphics2D g) {
@@ -223,6 +290,11 @@ public class GamePanel extends JPanel implements KeyListener {
         g.setColor(TEXT);
         drawCentered(g, Integer.toString(p1Score), WIDTH / 2 - 44, 132);
         drawCentered(g, Integer.toString(p2Score), WIDTH / 2 + 44, 132);
+
+        g.setFont(LABEL_FONT);
+        g.setColor(MUTED);
+        drawCentered(g, "W / S  MOVE", 150, 555);
+        drawCentered(g, selectedMode == 2 ? "ARROWS  MOVE" : "ARROWS  MOVE IN TWO-PLAYER", 650, 555);
     }
 
     private void drawCentered(Graphics2D g, String text, int centerX, int baseline) {
@@ -230,49 +302,4 @@ public class GamePanel extends JPanel implements KeyListener {
         g.drawString(text, centerX - metrics.stringWidth(text) / 2, baseline);
     }
 
-    // KeyListener methods
-
-    @Override
-    public void keyPressed(KeyEvent e) {
-        int key = e.getKeyCode();
-
-        if (inMenu) {
-            if (key == KeyEvent.VK_UP) {
-                selectedMode = (selectedMode - 1 + 3) % 3;
-            } else if (key == KeyEvent.VK_DOWN) {
-                selectedMode = (selectedMode + 1) % 3;
-            } else if (key == KeyEvent.VK_ENTER) {
-                inMenu = false;
-                resetGame();
-            }
-            repaint();
-        } else {
-            switch (key) {
-                case KeyEvent.VK_W -> wPressed = true;
-                case KeyEvent.VK_S -> sPressed = true;
-                case KeyEvent.VK_UP -> upPressed = true;
-                case KeyEvent.VK_DOWN -> downPressed = true;
-                case KeyEvent.VK_ESCAPE -> {
-                    inMenu = true;
-                    repaint();
-                }
-            }
-        }
-    }
-
-    @Override
-    public void keyReleased(KeyEvent e) {
-        int key = e.getKeyCode();
-
-        switch (key) {
-            case KeyEvent.VK_W -> wPressed = false;
-            case KeyEvent.VK_S -> sPressed = false;
-            case KeyEvent.VK_UP -> upPressed = false;
-            case KeyEvent.VK_DOWN -> downPressed = false;
-        }
-    }
-
-    @Override
-    public void keyTyped(KeyEvent e) {
-    }
 }

@@ -7,10 +7,8 @@ import java.awt.Graphics2D;
 
 public class Paddle {
 
-    private static final Color PLAYER_COLOR = new Color(0x73D5C2);
-    private static final Color CPU_COLOR = new Color(0xF08E77);
-    private static final Color PLAYER_HIGHLIGHT = new Color(0xA3E8D9);
-    private static final Color CPU_HIGHLIGHT = new Color(0xF6B09D);
+    private static final Color PLAYER_COLOR = new Color(0xE8E7DE);
+    private static final Color CPU_COLOR = new Color(0x9FA9A2);
 
     private int x, y;
     private int width, height;
@@ -40,9 +38,7 @@ public class Paddle {
     public void draw(Graphics g) {
         Graphics2D graphics = (Graphics2D) g;
         graphics.setColor(isPlayer ? PLAYER_COLOR : CPU_COLOR);
-        graphics.fillRoundRect(x, y, width, height, 4, 4);
-        graphics.setColor(isPlayer ? PLAYER_HIGHLIGHT : CPU_HIGHLIGHT);
-        graphics.fillRoundRect(x + 2, y + 3, 2, height - 6, 2, 2);
+        graphics.fillRect(x, y, width, height);
     }
 
     public Rectangle getBounds() {
