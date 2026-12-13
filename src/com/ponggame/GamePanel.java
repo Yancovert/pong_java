@@ -4,11 +4,15 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.image.BufferedImage;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public class GamePanel extends JPanel {
 
     public static final int WIDTH = 800;
     public static final int HEIGHT = 600;
+    private static final long FRAME_INTERVAL_NANOS = 1_000_000_000L / 60;
 
     private static final Color BACKGROUND = new Color(0x101214);
     private static final Color COURT = new Color(0x141719);
@@ -24,16 +28,17 @@ public class GamePanel extends JPanel {
     private Paddle p1, p2;
     private Ball ball;
     private final BufferedImage courtBackground;
-    private final Timer gameTimer;
+    private final ScheduledExecutorService gameLoop;
     private final JButton backButton;
+    private final Object stateLock = new Object();
 
-    private boolean wPressed, sPressed, upPressed, downPressed;
+    private volatile boolean wPressed, sPressed, upPressed, downPressed;
 
     private int p1Score = 0;
     private int p2Score = 0;
 
-    private boolean inMenu = true;
-    private int selectedMode = 0;  // 0 = 1P Easy, 1 = 1P Hard, 2 = 2P
+    private volatile boolean inMenu = true;
+    private volatile int selectedMode = 0;  // 0 = 1P Easy, 1 = 1P Hard, 2 = 2P
 
     public GamePanel() {
         setPreferredSize(new Dimension(WIDTH, HEIGHT));
@@ -66,14 +71,19 @@ public class GamePanel extends JPanel {
         });
 
         resetGame();
-        gameTimer = new Timer(16, e -> {
+        gameLoop = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread thread = new Thread(r, "pong-game-loop");
+            thread.setDaemon(true);
+            return thread;
+        });
+        gameLoop.scheduleAtFixedRate(() -> {
             if (!inMenu) {
-                update();
+                synchronized (stateLock) {
+                    update();
+                }
                 repaint();
             }
-        });
-        gameTimer.setCoalesce(true);
-        gameTimer.start();
+        }, 0, FRAME_INTERVAL_NANOS, TimeUnit.NANOSECONDS);
     }
 
     private JButton createBackButton() {
@@ -158,12 +168,14 @@ public class GamePanel extends JPanel {
     }
 
     public void resetGame() {
-        p1 = new Paddle(50, HEIGHT / 2 - 40, 10, 80, true);
-        p2 = new Paddle(WIDTH - 60, HEIGHT / 2 - 40, 10, 80, false);
-        ball = new Ball(20);
+        synchronized (stateLock) {
+            p1 = new Paddle(50, HEIGHT / 2 - 40, 10, 80, true);
+            p2 = new Paddle(WIDTH - 60, HEIGHT / 2 - 40, 10, 80, false);
+            ball = new Ball(20);
 
-        p1Score = 0;
-        p2Score = 0;
+            p1Score = 0;
+            p2Score = 0;
+        }
     }
 
     private BufferedImage createCourtBackground() {
@@ -239,17 +251,16 @@ public class GamePanel extends JPanel {
 
     @Override
     protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
         Graphics2D graphics = (Graphics2D) g.create();
-        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-        if (inMenu) {
-            graphics.setColor(BACKGROUND);
-            graphics.fillRect(0, 0, WIDTH, HEIGHT);
-            drawMenu(graphics);
-        } else {
-            graphics.drawImage(courtBackground, 0, 0, null);
-            drawGame(graphics);
+        synchronized (stateLock) {
+            if (inMenu) {
+                graphics.setColor(BACKGROUND);
+                graphics.fillRect(0, 0, WIDTH, HEIGHT);
+                drawMenu(graphics);
+            } else {
+                graphics.drawImage(courtBackground, 0, 0, null);
+                drawGame(graphics);
+            }
         }
         graphics.dispose();
     }
